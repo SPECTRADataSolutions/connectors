@@ -1,0 +1,35 @@
+# Hue connector — connect spec
+# Declares what `trident connect hue` needs. Values live in the backend,
+# never here. Backend default: ~/.hermes/.env (config.yaml: secrets.backend).
+
+connector: hue
+display_name: Philips Hue
+
+# Values the connector needs. `secret: true` means hidden-input prompt and
+# storage in the secret backend. `secret: false` means plain config.
+requirements:
+  - name: HUE_BRIDGE_IP
+    kind: config            # not a secret, but user-specific
+    prompt: "Hue bridge IP address"
+    discoverable: true       # auto-discover via mDNS (_hue._tcp) before prompting
+    discover_method: mdns
+    example: "192.168.1.50"
+
+  - name: HUE_API_KEY
+    kind: secret
+    secret: true
+    prompt: "Hue API key (create one on the bridge)"
+    how_to_obtain: >
+      Run the Hue key generator against the bridge, or press the bridge button
+      and request a key. The key is per-user and created on the bridge itself.
+    example: "[REDACTED]"
+
+# How to confirm the connection actually works — not just that a key was typed.
+validation:
+  probe: GET /clip/v2/resource/light
+  expect: HTTP 200 and a non-empty list
+  on_success: "connected ✓ — bridge reachable, key authenticates"
+  on_failure: "connection failed — check bridge IP and regenerate the API key"
+
+# Where the secret is stored. Default backend; changeable in config.yaml.
+backend: env                 # options: env | bitwarden | onepassword
