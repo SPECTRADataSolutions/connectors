@@ -8,7 +8,6 @@ Alana's connectors to external systems. Each connector is a subdirectory with it
 connectors/
 ├── hue/           # Philips Hue lights
 ├── linear/         # Linear project management
-├── figma/         # Figma design
 ├── gbrain-local/   # Local brain/memory
 ├── github/         # GitHub (planned)
 ├── unifi/          # UniFi network (planned)
@@ -25,5 +24,5 @@ connectors/
 
 ## Status
 
-**Working:** Hue, Linear, Figma, gbrain-local  
+**Working:** Hue, Linear, gbrain-local  
 **Planned:** GitHub, UniFi, Cloudflare, Tailscale, Subscriptions
