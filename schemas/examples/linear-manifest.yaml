@@ -1,0 +1,163 @@
+# Connector Manifest: Linear
+# Example manifest for Linear (P1 connector)
+
+source:
+  name: linear
+  type: api
+  description: Linear issue tracking API
+
+authentication:
+  method: api_key
+  config:
+    key_name: LINEAR_API_KEY
+    key_value: ${LINEAR_API_KEY}  # Environment variable
+
+endpoints:
+  - name: issues
+    method: GET
+    path: /api/v2/issues
+    params:
+      - name: filter
+        type: string
+      - name: after
+        type: string
+        description: Cursor for pagination
+      - name: first
+        type: int
+        description: Number of items per page
+    pagination:
+      type: cursor
+      param: after
+      limit_param: first
+    rate_limit:
+      requests_per_minute: 60
+      burst_limit: 10
+
+  - name: users
+    method: GET
+    path: /api/v2/users
+    params:
+      - name: after
+        type: string
+      - name: first
+        type: int
+    pagination:
+      type: cursor
+      param: after
+      limit_param: first
+
+data_model:
+  schema:
+    fields:
+      - name: id
+        type: string
+        required: true
+        description: Unique identifier
+      - name: title
+        type: string
+        required: true
+        description: Issue title
+      - name: description
+        type: string
+        required: false
+        description: Issue description
+      - name: state
+        type: string
+        required: true
+        description: Issue state (Todo, In Progress, Done, etc.)
+      - name: priority
+        type: int
+        required: false
+        description: Priority level (0-4)
+      - name: createdAt
+        type: datetime
+        required: true
+        description: Creation timestamp
+      - name: updatedAt
+        type: datetime
+        required: true
+        description: Last update timestamp
+  incremental_key: updatedAt
+  partitioning:
+    type: date
+    field: updatedAt
+    buckets: 30  # Daily partitions
+
+pipeline:
+  stages:
+    source:
+      description: Define Linear API source and authentication
+      config:
+        api_base: https://api.linear.app
+        auth_method: api_key
+    prepare:
+      description: Build metadata-driven data dictionary for Linear
+      config:
+        dictionary_path: config/prepare/linear-dictionary.yaml
+    extract:
+      description: Extract raw JSON from Linear API into lake
+      config:
+        incremental: true
+        batch_size: 100
+        extraction_mode: incremental  # Use updatedAt for incremental
+    clean:
+      description: Clean JSON into Delta (dedup, casting) = Silver layer
+      config:
+        deduplication: true
+        validation:
+          required_fields: [id, title, state, createdAt, updatedAt]
+          type_checking: true
+    transform:
+      description: Dimensional model, fact tables, SCD type 2
+      config:
+        dimensional_model: true
+        scd_type: 2
+        fact_tables: [issues, users]
+        dimension_tables: [states, priorities]
+    refine:
+      description: Enrich, calculate, aggregate
+      config:
+        enrichment:
+          - name: issue_age
+            type: calculation
+            formula: "now() - createdAt"
+          - name: days_in_state
+            type: calculation
+            formula: "now() - stateChangedAt"
+        aggregation:
+          - name: issues_by_state
+            group_by: state
+            metrics: [count, avg_age]
+    analyse:
+      description: ML workloads, ontology, semantic model, AI-ready
+      config:
+        semantic_model: true
+        ontology: true
+        ml_workloads:
+          - name: issue_prediction
+            type: classification
+            target: state
+            features: [priority, age, assignee]
+  outputs:
+    - type: powerbi
+      config:
+        report_name: Linear Analytics
+        visualizations: [issue_trends, state_distribution, priority_breakdown]
+    - type: semantic_model
+      config:
+        model_name: Linear Semantic Model
+        entities: [Issue, User, State, Priority]
+    - type: eventhouse
+      config:
+        event_name: linear_issue_updates
+        stream: issue-updates
+
+platform:
+  target: both
+  fabric:
+    workspace: linear-workspace
+    branch: main
+    folder: /workspace/linear
+  trident:
+    workspace: linear-workspace
+    version: v0.1

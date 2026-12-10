@@ -1,0 +1,98 @@
+# Connector Manifest Schema v0.1
+# Single source of truth for each source system
+# Platform-agnostic: works in both Fabric and Trident
+
+source:
+  name: string              # e.g., "linear", "servicenow", "salesforce"
+  type: string              # e.g., "api", "database", "webhook"
+  description: string       # Human-readable description
+
+authentication:
+  method: string             # e.g., "oauth2", "api_key", "basic"
+  config:                   # Method-specific config
+    # For oauth2:
+    #   client_id: string
+    #   client_secret: string
+    #   token_url: string
+    #   scopes: []
+    # For api_key:
+    #   key_name: string
+    #   key_value: string
+    # For basic:
+    #   username: string
+    #   password: string
+
+endpoints:
+  - name: string            # e.g., "issues", "users", "projects"
+    method: string          # HTTP method (GET, POST, etc.)
+    path: string             # API endpoint path
+    params: []               # Query parameters
+    pagination:              # Pagination config (if needed)
+      type: string           # e.g., "cursor", "offset", "page"
+      param: string            # Parameter name (e.g., "cursor", "page", "offset")
+      limit_param: string       # Limit parameter name
+    rate_limit:              # Rate limit config (if needed)
+      requests_per_minute: int
+      burst_limit: int
+
+data_model:
+  schema:                  # Schema definition
+    fields:
+      - name: string       # Field name
+        type: string        # Data type (string, int, float, bool, datetime, etc.)
+        required: bool      # Whether field is required
+        description: string  # Field description
+  incremental_key: string   # Field used for incremental extraction (e.g., "updated_at")
+  partitioning:             # Partitioning strategy (if needed)
+    type: string             # e.g., "date", "hash", "range"
+    field: string            # Field to partition by
+    buckets: int             # Number of buckets (for range/hash)
+
+pipeline:
+  stages:
+    source:
+      description: string   # What this stage does
+      config: {}              # Stage-specific config
+    prepare:
+      description: string
+      config: {}
+    extract:
+      description: string
+      config:
+        incremental: bool     # Whether to use incremental extraction
+        batch_size: int       # Number of records per batch
+    clean:
+      description: string
+      config:
+        deduplication: bool   # Whether to deduplicate
+        validation: {}          # Validation rules
+    transform:
+      description: string
+      config:
+        dimensional_model: bool  # Whether to create dimensional model
+        scd_type: int            # SCD type (1, 2, 3)
+    refine:
+      description: string
+      config:
+        enrichment: []          # Enrichment rules
+        aggregation: []           # Aggregation rules
+    analyse:
+      description: string
+      config:
+        semantic_model: bool     # Whether to create semantic model
+        ontology: bool            # Whether to create ontology
+        ml_workloads: []          # ML workloads to run
+  outputs:
+    - type: string              # e.g., "powerbi", "semantic_model", "eventhouse", "notebook"
+      config: {}                # Output-specific config
+
+platform:
+  target: string                # "fabric" or "trident" (or "both")
+  version: string                # Platform version (if needed)
+  fabric:
+    workspace: string           # Fabric workspace name
+    branch: string                # Git branch
+    folder: string                # Folder in repo (for multi-workspace setup)
+  trident:
+    workspace: string           # Trident workspace name
+    version: string                # Trident version
